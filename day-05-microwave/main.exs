@@ -1,19 +1,42 @@
 defmodule Solution do
-  def check(file) do
+  def check(file, opts \\ []) do
     file
     |> read()
     |> buttons()
-    |> walk()
+    |> walk(opts)
     |> Enum.sum()
   end
 
-  defp walk(buttons) do
-    1..3
-    |> Enum.reduce({MapSet.new([0]), MapSet.new([0])}, fn _round, {seen, new} ->
-      steps = for n <- new, b <- buttons, into: MapSet.new(), do: press(n, b)
-      {MapSet.union(seen, steps), MapSet.difference(steps, seen)}
-    end)
-    |> elem(0)
+  defp walk(buttons, opts) do
+    max_digits = Keyword.get(opts, :max_digits)
+
+    walk(
+      buttons,
+      {0, MapSet.new([0]), MapSet.new([0])},
+      Keyword.get(opts, :max_depth, :infinity),
+      if(max_digits == nil, do: :infinity, else: 10 ** max_digits - 1)
+    )
+  end
+
+  defp walk(buttons, {depth, seen, new}, max_depth, max_value) do
+    cond do
+      depth >= max_depth or Enum.empty?(new) ->
+        seen
+
+      true ->
+        steps =
+          for n <- new,
+              b <- buttons,
+              into: MapSet.new(),
+              do: press(n, b, max_value)
+
+        walk(
+          buttons,
+          {depth + 1, MapSet.union(seen, steps), MapSet.difference(steps, seen)},
+          max_depth,
+          max_value
+        )
+    end
   end
 
   defp read(file) do
@@ -46,6 +69,11 @@ defmodule Solution do
           end
       end
     end)
+  end
+
+  defp press(value, button, max_value) do
+    res = press(value, button)
+    if res > max_value, do: value, else: res
   end
 
   defp press(value, {:append, digits}) do
@@ -81,5 +109,7 @@ defmodule Solution do
   end
 end
 
-IO.puts("Phase one (test): #{Solution.check("input_test.txt")}")
-IO.puts("Phase one: #{Solution.check("input.txt")}")
+IO.puts("Phase one (test): #{Solution.check("input_test.txt", max_depth: 3)}")
+IO.puts("Phase one: #{Solution.check("input.txt", max_depth: 3)}")
+IO.puts("Phase two (test): #{Solution.check("input_test.txt", max_digits: 4)}")
+IO.puts("Phase two: #{Solution.check("input.txt", max_digits: 4)}")
